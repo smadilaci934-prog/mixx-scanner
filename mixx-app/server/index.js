@@ -224,7 +224,7 @@ async function requestProviderImage(prompt, references) {
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : 'fetch failed'
-    throw new Error(`Provider network error: ${message}`)
+    throw new Error(`Provider network error: ${message}`, { cause: error })
   }
 }
 
@@ -272,7 +272,7 @@ async function requestProviderImageEdit(prompt, references) {
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : 'fetch failed'
-    throw new Error(`Provider network error: ${message}`)
+    throw new Error(`Provider network error: ${message}`, { cause: error })
   }
 }
 

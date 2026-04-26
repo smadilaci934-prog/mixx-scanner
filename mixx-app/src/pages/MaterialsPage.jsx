@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import MaterialBlock from '../components/MaterialBlock'
 import { uploadImageFileToSupabase } from '../lib/imageUpload'
 import { MATERIAL_BLOCKS } from '../lib/materialsConfig'
@@ -87,19 +87,6 @@ function MaterialsPage({
   const [isProjectFormDirty, setIsProjectFormDirty] = useState(false)
   const [kitchenPhotoUploadError, setKitchenPhotoUploadError] = useState('')
   const [isKitchenPhotoUploading, setIsKitchenPhotoUploading] = useState(false)
-
-  useEffect(() => {
-    setProjectForm({
-      clientName: project.clientName || '',
-      clientPhone: project.clientPhone || '',
-      kitchenType: project.kitchenType || '',
-      kitchenDesignStyle: project.kitchenDesignStyle || '',
-      wallSize1: project.wallSize1 || '',
-      wallSize2: project.wallSize2 || '',
-      managerComment: project.managerComment || '',
-    })
-    setIsProjectFormDirty(false)
-  }, [project.id])
 
   function handleProjectFieldChange(event) {
     const { name, value } = event.target

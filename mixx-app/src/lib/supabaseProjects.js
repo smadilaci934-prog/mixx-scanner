@@ -259,7 +259,10 @@ function mapDatabaseRowsToProject(projectRow, materialRows, imageRows) {
 
   project.planSourceImages = project.planSourceImages
     .sort((left, right) => Number(left.order || 0) - Number(right.order || 0))
-    .map(({ order, ...image }) => image)
+    .map((image) => ({
+      imageUrl: image.imageUrl,
+      fileName: image.fileName,
+    }))
 
   project.planSourceImage = project.planSourceImages[0] || null
 
@@ -371,7 +374,11 @@ export async function upsertProjectToSupabase(project) {
       .insert(imageRows)
 
     if (insertImagesError && isMissingColumnError(insertImagesError.message, 'meta')) {
-      const legacyImageRows = imageRows.map(({ meta, ...imageRow }) => imageRow)
+      const legacyImageRows = imageRows.map((imageRow) => {
+        const nextRow = { ...imageRow }
+        delete nextRow.meta
+        return nextRow
+      })
       const legacyImagesResult = await supabase
         .from('project_images')
         .insert(legacyImageRows)

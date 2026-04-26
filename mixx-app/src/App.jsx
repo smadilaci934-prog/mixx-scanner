@@ -1,16 +1,18 @@
-﻿import { useEffect, useState } from 'react'
-import DashboardPage from './pages/DashboardPage'
-import CreateProjectPage from './pages/CreateProjectPage'
-import MaterialsPage from './pages/MaterialsPage'
-import KitchenPhotoPage from './pages/KitchenPhotoPage'
-import MoodboardPage from './pages/MoodboardPage'
-import PlanGenerationPage from './pages/PlanGenerationPage'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { createProject, getProjects, saveProjects } from './lib/projectStorage'
 import { fetchProjectsFromSupabase, syncProjectsToSupabase } from './lib/supabaseProjects'
 
 const THEME_KEY = 'kitchen-theme'
 const THEME_LABEL_EVENING = '\u0412\u0435\u0447\u0435\u0440\u043D\u044F\u044F \u0442\u0435\u043C\u0430'
 const THEME_LABEL_LIGHT = '\u0423\u0442\u0440\u0435\u043D\u043D\u044F\u044F \u0442\u0435\u043C\u0430'
+
+const DashboardPage = lazy(() => import('./pages/DashboardPage'))
+const CreateProjectPage = lazy(() => import('./pages/CreateProjectPage'))
+const MaterialsPage = lazy(() => import('./pages/MaterialsPage'))
+const KitchenPhotoPage = lazy(() => import('./pages/KitchenPhotoPage'))
+const MoodboardPage = lazy(() => import('./pages/MoodboardPage'))
+const PlanGenerationPage = lazy(() => import('./pages/PlanGenerationPage'))
+
 
 function getInitialTheme() {
   const savedTheme = localStorage.getItem(THEME_KEY)
@@ -23,11 +25,12 @@ function getInitialTheme() {
 }
 
 function App() {
-  const [projects, setProjects] = useState(getProjects())
+  const [projects, setProjects] = useState(() => getProjects())
   const [screenName, setScreenName] = useState('dashboard')
   const [activeProjectId, setActiveProjectId] = useState(null)
   const [materialsEntrySection, setMaterialsEntrySection] = useState('materials')
   const [themeName, setThemeName] = useState(getInitialTheme)
+  const initialProjectsRef = useRef(projects)
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', themeName)
@@ -45,13 +48,13 @@ function App() {
         }
 
         if (cloudProjects.length === 0) {
-          if (projects.length > 0) {
-            await syncProjectsToSupabase(projects)
+          if (initialProjectsRef.current.length > 0) {
+            await syncProjectsToSupabase(initialProjectsRef.current)
           }
           return
         }
 
-        const localProjectsById = new Map(projects.map((project) => [project.id, project]))
+        const localProjectsById = new Map(initialProjectsRef.current.map((project) => [project.id, project]))
         const cloudProjectsWithLocalState = cloudProjects.map((cloudProject) => {
           const localProject = localProjectsById.get(cloudProject.id)
           if (!localProject) {
@@ -73,7 +76,8 @@ function App() {
         })
 
         const cloudProjectIds = new Set(cloudProjectsWithLocalState.map((project) => project.id))
-        const localOnlyProjects = projects.filter((project) => !cloudProjectIds.has(project.id))
+        const localOnlyProjects = initialProjectsRef.current
+          .filter((project) => !cloudProjectIds.has(project.id))
         const mergedProjects = [...cloudProjectsWithLocalState, ...localOnlyProjects]
 
         setProjects(mergedProjects)
@@ -319,11 +323,12 @@ function App() {
     if (!activeProject) {
       screenContent = renderDashboard()
     } else {
-      screenContent = (
-        <MaterialsPage
-          project={activeProject}
-          initialSection={materialsEntrySection}
-          onBack={handleBackToDashboard}
+        screenContent = (
+          <MaterialsPage
+            key={activeProject.id}
+            project={activeProject}
+            initialSection={materialsEntrySection}
+            onBack={handleBackToDashboard}
           onUpdateProjectDetails={handleUpdateProjectDetails}
           onUpdateMaterial={handleUpdateMaterial}
           onToggleChecklistItem={handleToggleChecklistItem}
@@ -382,9 +387,12 @@ function App() {
       <button type="button" className="theme-switch" onClick={handleToggleTheme}>
         {themeName === 'evening' ? THEME_LABEL_EVENING : THEME_LABEL_LIGHT}
       </button>
-      {screenContent}
+      <Suspense fallback={null}>
+        {screenContent}
+      </Suspense>
     </>
   )
 }
 
 export default App
+
