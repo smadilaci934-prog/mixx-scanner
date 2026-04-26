@@ -15,7 +15,8 @@ if not exist "node_modules" (
 )
 
 echo Запуск сервера Kitchen Manager...
-start "Kitchen Dev Server" cmd /k "npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort"
+start "Kitchen Backend" cmd /k "npm.cmd run server"
+start "Kitchen Frontend" cmd /k "npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort"
 
 set "CHROME_EXE="
 if exist "%ProgramFiles%\Google\Chrome\Application\chrome.exe" set "CHROME_EXE=%ProgramFiles%\Google\Chrome\Application\chrome.exe"

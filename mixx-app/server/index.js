@@ -46,7 +46,14 @@ function buildPromptWithReferences(prompt, references) {
     return prompt
   }
 
-  return `${prompt}\n\nReference materials to consider: ${referenceLabels.join(', ')}`
+  return `${prompt}
+
+STRICT REFERENCE USAGE:
+- Use attached/reference images as primary source for materials.
+- Do not invent new materials or colors that are not in references.
+- Preserve the exact material mood and palette from references.
+
+Reference materials: ${referenceLabels.join(', ')}`
 }
 
 function normalizeImageGenerationUrl(rawUrl) {
@@ -69,6 +76,74 @@ function normalizeImageGenerationUrl(rawUrl) {
   return rawUrl
 }
 
+function normalizeImageEditsUrl(rawUrl) {
+  const generationUrl = normalizeImageGenerationUrl(rawUrl)
+  if (generationUrl.endsWith('/images/generations')) {
+    return generationUrl.replace('/images/generations', '/images/edits')
+  }
+
+  if (generationUrl.endsWith('/v1')) {
+    return `${generationUrl}/images/edits`
+  }
+
+  return generationUrl
+}
+
+function getExtensionFromMimeType(mimeType = '') {
+  if (mimeType.includes('png')) {
+    return 'png'
+  }
+  if (mimeType.includes('jpeg') || mimeType.includes('jpg')) {
+    return 'jpg'
+  }
+  if (mimeType.includes('webp')) {
+    return 'webp'
+  }
+  return 'png'
+}
+
+async function referenceToBlob(reference, index) {
+  const imageUrl = reference?.imageUrl
+  if (!imageUrl) {
+    return null
+  }
+
+  if (imageUrl.startsWith('data:')) {
+    const match = imageUrl.match(/^data:(.+?);base64,(.+)$/)
+    if (!match) {
+      return null
+    }
+
+    const mimeType = match[1]
+    const base64 = match[2]
+    const bytes = Buffer.from(base64, 'base64')
+    const extension = getExtensionFromMimeType(mimeType)
+
+    return {
+      blob: new Blob([bytes], { type: mimeType }),
+      fileName: `reference-${index + 1}.${extension}`,
+    }
+  }
+
+  try {
+    const response = await fetch(imageUrl)
+    if (!response.ok) {
+      return null
+    }
+
+    const contentType = response.headers.get('content-type') || 'image/png'
+    const arrayBuffer = await response.arrayBuffer()
+    const extension = getExtensionFromMimeType(contentType)
+
+    return {
+      blob: new Blob([arrayBuffer], { type: contentType }),
+      fileName: `reference-${index + 1}.${extension}`,
+    }
+  } catch {
+    return null
+  }
+}
+
 async function requestProviderImage(prompt, references) {
   const imageApiUrl = normalizeImageGenerationUrl(PROVIDER_API_URL)
   const mergedPrompt = buildPromptWithReferences(prompt, references)
@@ -86,6 +161,54 @@ async function requestProviderImage(prompt, references) {
         size: PROVIDER_IMAGE_SIZE,
         quality: PROVIDER_IMAGE_QUALITY,
       }),
+    })
+
+    const payload = await response.json().catch(() => ({}))
+
+    return {
+      ok: response.ok,
+      status: response.status,
+      payload,
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'fetch failed'
+    throw new Error(`Provider network error: ${message}`)
+  }
+}
+
+async function requestProviderImageEdit(prompt, references) {
+  const imageEditsUrl = normalizeImageEditsUrl(PROVIDER_API_URL)
+  const mergedPrompt = buildPromptWithReferences(prompt, references)
+
+  const preparedImages = []
+  for (let index = 0; index < references.length; index += 1) {
+    const prepared = await referenceToBlob(references[index], index)
+    if (prepared) {
+      preparedImages.push(prepared)
+    }
+  }
+
+  if (preparedImages.length === 0) {
+    return null
+  }
+
+  const formData = new FormData()
+  formData.append('model', PROVIDER_MODEL)
+  formData.append('prompt', mergedPrompt)
+  formData.append('size', PROVIDER_IMAGE_SIZE)
+  formData.append('quality', PROVIDER_IMAGE_QUALITY)
+
+  preparedImages.forEach((preparedImage) => {
+    formData.append('image', preparedImage.blob, preparedImage.fileName)
+  })
+
+  try {
+    const response = await fetch(imageEditsUrl, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${PROVIDER_API_KEY}`,
+      },
+      body: formData,
     })
 
     const payload = await response.json().catch(() => ({}))
@@ -242,7 +365,15 @@ app.post('/api/moodboard/generate', async (request, response) => {
       return response.status(400).json({ message: 'Field "prompt" is required' })
     }
 
-    const providerResult = await requestProviderImage(prompt, references)
+    let providerResult = null
+
+    if (references.length > 0) {
+      providerResult = await requestProviderImageEdit(prompt, references)
+    }
+
+    if (!providerResult || !providerResult.ok) {
+      providerResult = await requestProviderImage(prompt, references)
+    }
 
     if (!providerResult.ok) {
       return response.status(providerResult.status).json({
@@ -250,7 +381,16 @@ app.post('/api/moodboard/generate', async (request, response) => {
       })
     }
 
-    const image = extractImageFromProviderPayload(providerResult.payload)
+    let image = extractImageFromProviderPayload(providerResult.payload)
+
+    if (!image && references.length > 0) {
+      const generationFallbackResult = await requestProviderImage(prompt, references)
+      if (generationFallbackResult.ok) {
+        image = extractImageFromProviderPayload(generationFallbackResult.payload)
+      } else {
+        providerResult = generationFallbackResult
+      }
+    }
 
     if (!image) {
       return response.status(502).json({
