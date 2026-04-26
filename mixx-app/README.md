@@ -32,11 +32,20 @@ npm install
 ```env
 VITE_MOODBOARD_API_URL=http://localhost:3001/api/moodboard/generate
 VITE_MOODBOARD_API_KEY=put_same_value_as_MOODBOARD_FRONTEND_TOKEN
+VITE_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+VITE_SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
+VITE_SUPABASE_BUCKET=kitchen-assets
 ```
 
 Важно:
 - `VITE_MOODBOARD_API_KEY` здесь не ключ RouterAI.
 - Это только ваш внутренний токен для доступа frontend -> backend.
+
+## Настройка Supabase Storage
+
+1. Создайте bucket `kitchen-assets` (или задайте другое имя в `VITE_SUPABASE_BUCKET`).
+2. Для быстрого старта сделайте bucket публичным (Public).
+3. В приложении изображения будут храниться в Supabase, а в `localStorage` будет сохраняться только URL.
 
 ## Запуск в разработке
 

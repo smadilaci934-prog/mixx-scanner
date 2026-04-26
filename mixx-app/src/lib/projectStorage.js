@@ -36,5 +36,8 @@ export function createProject(projectFormValues) {
     fittingsItems: {},
     kitchenPhoto: null,
     generatedMoodboard: null,
+    planSourceImage: null,
+    planSourceImages: [],
+    generatedPlanPack: null,
   }
 }

@@ -4,6 +4,7 @@ import CreateProjectPage from './pages/CreateProjectPage'
 import MaterialsPage from './pages/MaterialsPage'
 import KitchenPhotoPage from './pages/KitchenPhotoPage'
 import MoodboardPage from './pages/MoodboardPage'
+import PlanGenerationPage from './pages/PlanGenerationPage'
 import { createProject, getProjects, saveProjects } from './lib/projectStorage'
 
 const THEME_KEY = 'kitchen-theme'
@@ -87,6 +88,11 @@ function App() {
     setScreenName('moodboard')
   }
 
+  function handleOpenPlanGeneration(projectId) {
+    setActiveProjectId(projectId)
+    setScreenName('plan-generation')
+  }
+
   function handleBackToDashboard() {
     setScreenName('dashboard')
   }
@@ -164,6 +170,67 @@ function App() {
     saveProjects(updatedProjects)
   }
 
+  function handleSavePlanSourceImage(planSourceImageData) {
+    const updatedProjects = projects.map((project) => {
+      if (project.id !== activeProjectId) {
+        return project
+      }
+
+      const previousImages = Array.isArray(project.planSourceImages)
+        ? project.planSourceImages
+        : (project.planSourceImage ? [project.planSourceImage] : [])
+      const nextImages = [
+        ...previousImages,
+        ...(Array.isArray(planSourceImageData) ? planSourceImageData : [planSourceImageData]),
+      ].filter((image) => Boolean(image?.imageUrl))
+
+      return {
+        ...project,
+        planSourceImage: nextImages[0] || null,
+        planSourceImages: nextImages,
+      }
+    })
+
+    setProjects(updatedProjects)
+    saveProjects(updatedProjects)
+  }
+
+  function handleSetPlanSourceImages(planSourceImages) {
+    const updatedProjects = projects.map((project) => {
+      if (project.id !== activeProjectId) {
+        return project
+      }
+
+      const nextImages = (Array.isArray(planSourceImages) ? planSourceImages : [])
+        .filter((image) => Boolean(image?.imageUrl))
+
+      return {
+        ...project,
+        planSourceImage: nextImages[0] || null,
+        planSourceImages: nextImages,
+      }
+    })
+
+    setProjects(updatedProjects)
+    saveProjects(updatedProjects)
+  }
+
+  function handleSaveGeneratedPlanPack(generatedPlanPackData) {
+    const updatedProjects = projects.map((project) => {
+      if (project.id !== activeProjectId) {
+        return project
+      }
+
+      return {
+        ...project,
+        generatedPlanPack: generatedPlanPackData,
+      }
+    })
+
+    setProjects(updatedProjects)
+    saveProjects(updatedProjects)
+  }
+
   function renderDashboard() {
     return (
       <DashboardPage
@@ -172,6 +239,7 @@ function App() {
         onOpenMaterialsClick={handleOpenMaterials}
         onOpenKitchenPhotoClick={handleOpenKitchenPhoto}
         onOpenMoodboardClick={handleOpenMoodboard}
+        onOpenPlanGenerationClick={handleOpenPlanGeneration}
       />
     )
   }
@@ -228,6 +296,22 @@ function App() {
           project={activeProject}
           onBack={handleBackToDashboard}
           onSaveGeneratedMoodboard={handleSaveGeneratedMoodboard}
+        />
+      )
+    }
+  } else if (screenName === 'plan-generation') {
+    const activeProject = projects.find((project) => project.id === activeProjectId)
+
+    if (!activeProject) {
+      screenContent = renderDashboard()
+    } else {
+      screenContent = (
+        <PlanGenerationPage
+          project={activeProject}
+          onBack={handleBackToDashboard}
+          onSavePlanSourceImage={handleSavePlanSourceImage}
+          onSetPlanSourceImages={handleSetPlanSourceImages}
+          onSaveGeneratedPlanPack={handleSaveGeneratedPlanPack}
         />
       )
     }

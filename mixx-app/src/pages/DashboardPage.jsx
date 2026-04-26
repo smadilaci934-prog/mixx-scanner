@@ -6,6 +6,7 @@ function DashboardPage({
   onOpenMaterialsClick,
   onOpenKitchenPhotoClick,
   onOpenMoodboardClick,
+  onOpenPlanGenerationClick,
 }) {
   return (
     <main className="dashboard-page">
@@ -26,6 +27,7 @@ function DashboardPage({
           onOpenMaterialsClick={onOpenMaterialsClick}
           onOpenKitchenPhotoClick={onOpenKitchenPhotoClick}
           onOpenMoodboardClick={onOpenMoodboardClick}
+          onOpenPlanGenerationClick={onOpenPlanGenerationClick}
         />
       </section>
     </main>

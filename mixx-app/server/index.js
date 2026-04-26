@@ -22,6 +22,8 @@ const PROVIDER_MODEL =
   'gemini-3-pro-image-preview'
 const PROVIDER_IMAGE_SIZE = process.env.PROVIDER_IMAGE_SIZE || '1536x1024'
 const PROVIDER_IMAGE_QUALITY = process.env.PROVIDER_IMAGE_QUALITY || 'low'
+const PROVIDER_TIMEOUT_MS = Number(process.env.PROVIDER_TIMEOUT_MS || 45000)
+const PROVIDER_RETRY_COUNT = Number(process.env.PROVIDER_RETRY_COUNT || 2)
 const PROVIDER_NAME = process.env.PROVIDER_NAME || 'provider'
 const FRONTEND_BEARER_TOKEN = process.env.MOODBOARD_FRONTEND_TOKEN || ''
 const CORS_ORIGIN = process.env.MOODBOARD_CORS_ORIGIN || '*'
@@ -102,6 +104,56 @@ function getExtensionFromMimeType(mimeType = '') {
   return 'png'
 }
 
+function shouldRetryStatus(status) {
+  return status === 429 || status === 502 || status === 503 || status === 504
+}
+
+function delay(ms) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms)
+  })
+}
+
+async function fetchWithTimeout(url, init) {
+  const controller = new AbortController()
+  const timeoutId = setTimeout(() => {
+    controller.abort()
+  }, PROVIDER_TIMEOUT_MS)
+
+  try {
+    return await fetch(url, {
+      ...init,
+      signal: controller.signal,
+    })
+  } finally {
+    clearTimeout(timeoutId)
+  }
+}
+
+async function fetchProviderWithRetry(url, init) {
+  let lastNetworkError = null
+
+  for (let attempt = 0; attempt <= PROVIDER_RETRY_COUNT; attempt += 1) {
+    try {
+      const response = await fetchWithTimeout(url, init)
+      if (shouldRetryStatus(response.status) && attempt < PROVIDER_RETRY_COUNT) {
+        await delay(400 * (attempt + 1))
+        continue
+      }
+
+      return response
+    } catch (error) {
+      lastNetworkError = error
+      if (attempt < PROVIDER_RETRY_COUNT) {
+        await delay(400 * (attempt + 1))
+        continue
+      }
+    }
+  }
+
+  throw lastNetworkError || new Error('fetch failed')
+}
+
 async function referenceToBlob(reference, index) {
   const imageUrl = reference?.imageUrl
   if (!imageUrl) {
@@ -149,7 +201,7 @@ async function requestProviderImage(prompt, references) {
   const mergedPrompt = buildPromptWithReferences(prompt, references)
 
   try {
-    const response = await fetch(imageApiUrl, {
+    const response = await fetchProviderWithRetry(imageApiUrl, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${PROVIDER_API_KEY}`,
@@ -203,7 +255,7 @@ async function requestProviderImageEdit(prompt, references) {
   })
 
   try {
-    const response = await fetch(imageEditsUrl, {
+    const response = await fetchProviderWithRetry(imageEditsUrl, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${PROVIDER_API_KEY}`,
@@ -408,7 +460,7 @@ app.post('/api/moodboard/generate', async (request, response) => {
     const errorMessage = error instanceof Error ? error.message : 'Unexpected server error'
     if (errorMessage.includes('Provider network error')) {
       return response.status(502).json({
-        message: `Не удалось подключиться к ${PROVIDER_NAME}. Проверьте сеть/VPN и доступ к ${PROVIDER_API_URL}`,
+        message: `Не удалось подключиться к ${PROVIDER_NAME}. Проверьте сеть/VPN и доступ к ${PROVIDER_API_URL}. Детали: ${errorMessage.replace('Provider network error: ', '')}`,
       })
     }
 

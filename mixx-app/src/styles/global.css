@@ -426,6 +426,16 @@ body {
   justify-content: flex-end;
 }
 
+.plan-actions-left {
+  justify-content: flex-start;
+}
+
+.plan-actions-column {
+  justify-content: flex-start;
+  align-items: flex-start;
+  flex-direction: column;
+}
+
 .generation-error {
   margin: 0 0 12px;
   padding: 10px 12px;

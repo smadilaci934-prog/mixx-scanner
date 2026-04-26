@@ -19,6 +19,7 @@ const UI_TEXT = {
   fittings: '\u0424\u0443\u0440\u043D\u0438\u0442\u0443\u0440\u0430',
   photos: '\u0424\u043E\u0442\u043E \u043A\u0443\u0445\u043E\u043D\u044C',
   moodboard: '\u041C\u0443\u0434\u0431\u043E\u0440\u0434',
+  plan: '\u041F\u043B\u0430\u043D',
 }
 
 function ProjectList({
@@ -26,6 +27,7 @@ function ProjectList({
   onOpenMaterialsClick,
   onOpenKitchenPhotoClick,
   onOpenMoodboardClick,
+  onOpenPlanGenerationClick,
 }) {
   const [openMenuProjectId, setOpenMenuProjectId] = useState(null)
 
@@ -50,6 +52,11 @@ function ProjectList({
   function openMoodboard(projectId) {
     setOpenMenuProjectId(null)
     onOpenMoodboardClick(projectId)
+  }
+
+  function openPlanGeneration(projectId) {
+    setOpenMenuProjectId(null)
+    onOpenPlanGenerationClick(projectId)
   }
 
   return (
@@ -108,6 +115,9 @@ function ProjectList({
                   </button>
                   <button type="button" className="small-button" onClick={() => openMoodboard(project.id)}>
                     {UI_TEXT.moodboard}
+                  </button>
+                  <button type="button" className="small-button" onClick={() => openPlanGeneration(project.id)}>
+                    {UI_TEXT.plan}
                   </button>
                 </div>
               ) : null}

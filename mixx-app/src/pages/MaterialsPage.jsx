@@ -1,5 +1,6 @@
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import MaterialBlock from '../components/MaterialBlock'
+import { uploadImageFileToSupabase } from '../lib/imageUpload'
 import { MATERIAL_BLOCKS } from '../lib/materialsConfig'
 
 const EQUIPMENT_ITEMS = [
@@ -84,6 +85,8 @@ function MaterialsPage({
     managerComment: project.managerComment || '',
   })
   const [isProjectFormDirty, setIsProjectFormDirty] = useState(false)
+  const [kitchenPhotoUploadError, setKitchenPhotoUploadError] = useState('')
+  const [isKitchenPhotoUploading, setIsKitchenPhotoUploading] = useState(false)
 
   useEffect(() => {
     setProjectForm({
@@ -134,24 +137,27 @@ function MaterialsPage({
     setIsProjectFormDirty(false)
   }
 
-  function handlePhotoChange(event) {
+  async function handlePhotoChange(event) {
     const selectedFile = event.target.files?.[0]
 
     if (!selectedFile) {
       return
     }
 
-    const fileReader = new FileReader()
-
-    fileReader.onload = () => {
+    try {
+      setKitchenPhotoUploadError('')
+      setIsKitchenPhotoUploading(true)
+      const uploadedImage = await uploadImageFileToSupabase(selectedFile, 'kitchen-photo')
       onSaveKitchenPhoto({
         fileName: selectedFile.name,
-        imageUrl: String(fileReader.result),
+        imageUrl: uploadedImage.imageUrl,
       })
+    } catch (error) {
+      setKitchenPhotoUploadError(error instanceof Error ? error.message : 'Не удалось загрузить фото кухни')
+    } finally {
+      setIsKitchenPhotoUploading(false)
+      event.target.value = ''
     }
-
-    fileReader.readAsDataURL(selectedFile)
-    event.target.value = ''
   }
 
   return (
@@ -291,7 +297,11 @@ function MaterialsPage({
             type="file"
             accept="image/*"
             onChange={handlePhotoChange}
+            disabled={isKitchenPhotoUploading}
           />
+
+          {kitchenPhotoUploadError ? <p className="generation-error">{kitchenPhotoUploadError}</p> : null}
+          {isKitchenPhotoUploading ? <p className="material-meta">Загружаем в облако...</p> : null}
 
           {project.kitchenPhoto?.imageUrl ? (
             <div className="material-preview-wrap">

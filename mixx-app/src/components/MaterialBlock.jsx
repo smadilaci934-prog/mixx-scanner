@@ -1,8 +1,11 @@
-﻿import { useId, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
+import { uploadImageFileToSupabase } from '../lib/imageUpload'
 import { TEST_PRICE_MATERIALS } from '../lib/materialsConfig'
 
 function MaterialBlock({ blockKey, blockTitle, value, onChange }) {
   const [isPriceListOpen, setIsPriceListOpen] = useState(false)
+  const [uploadError, setUploadError] = useState('')
+  const [isUploading, setIsUploading] = useState(false)
   const galleryInputRef = useRef(null)
   const cameraInputRef = useRef(null)
   const galleryInputId = useId()
@@ -19,27 +22,31 @@ function MaterialBlock({ blockKey, blockTitle, value, onChange }) {
       imageUrl: material.previewUrl,
     })
     setIsPriceListOpen(false)
+    setUploadError('')
   }
 
-  function handleSelectFromFile(event, sourceType) {
+  async function handleSelectFromFile(event, sourceType) {
     const selectedFile = event.target.files?.[0]
 
     if (!selectedFile) {
       return
     }
 
-    const fileReader = new FileReader()
-
-    fileReader.onload = () => {
+    try {
+      setUploadError('')
+      setIsUploading(true)
+      const uploadedImage = await uploadImageFileToSupabase(selectedFile, `materials/${blockKey}`)
       setValue({
         sourceType,
         materialName: selectedFile.name,
-        imageUrl: String(fileReader.result),
+        imageUrl: uploadedImage.imageUrl,
       })
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : 'Не удалось загрузить изображение')
+    } finally {
+      setIsUploading(false)
+      event.target.value = ''
     }
-
-    fileReader.readAsDataURL(selectedFile)
-    event.target.value = ''
   }
 
   return (
@@ -59,6 +66,7 @@ function MaterialBlock({ blockKey, blockTitle, value, onChange }) {
           type="button"
           className="small-button"
           onClick={() => galleryInputRef.current?.click()}
+          disabled={isUploading}
         >
           Загрузить из галереи
         </button>
@@ -67,10 +75,14 @@ function MaterialBlock({ blockKey, blockTitle, value, onChange }) {
           type="button"
           className="small-button"
           onClick={() => cameraInputRef.current?.click()}
+          disabled={isUploading}
         >
           Сделать фото
         </button>
       </div>
+
+      {uploadError ? <p className="generation-error">{uploadError}</p> : null}
+      {isUploading ? <p className="material-meta">Загружаем в облако...</p> : null}
 
       {isPriceListOpen ? (
         <ul className="price-list">

@@ -1,22 +1,32 @@
-﻿function KitchenPhotoPage({ project, onBack, onSaveKitchenPhoto }) {
-  function handlePhotoChange(event) {
+import { useState } from 'react'
+import { uploadImageFileToSupabase } from '../lib/imageUpload'
+
+function KitchenPhotoPage({ project, onBack, onSaveKitchenPhoto }) {
+  const [uploadError, setUploadError] = useState('')
+  const [isUploading, setIsUploading] = useState(false)
+
+  async function handlePhotoChange(event) {
     const selectedFile = event.target.files?.[0]
 
     if (!selectedFile) {
       return
     }
 
-    const fileReader = new FileReader()
+    try {
+      setUploadError('')
+      setIsUploading(true)
 
-    fileReader.onload = () => {
+      const uploadedImage = await uploadImageFileToSupabase(selectedFile, 'kitchen-photo')
       onSaveKitchenPhoto({
         fileName: selectedFile.name,
-        imageUrl: String(fileReader.result),
+        imageUrl: uploadedImage.imageUrl,
       })
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : 'Не удалось загрузить фото кухни')
+    } finally {
+      setIsUploading(false)
+      event.target.value = ''
     }
-
-    fileReader.readAsDataURL(selectedFile)
-    event.target.value = ''
   }
 
   return (
@@ -51,7 +61,11 @@
           type="file"
           accept="image/*"
           onChange={handlePhotoChange}
+          disabled={isUploading}
         />
+
+        {uploadError ? <p className="generation-error">{uploadError}</p> : null}
+        {isUploading ? <p className="material-meta">Загружаем в облако...</p> : null}
 
         {project.kitchenPhoto?.imageUrl ? (
           <div className="material-preview-wrap">

@@ -2,6 +2,7 @@
 import html2canvas from 'html2canvas'
 import jsPDF from 'jspdf'
 import { generateMoodboardImage } from '../lib/moodboardGeneration'
+import { uploadImageSourceToSupabase } from '../lib/imageUpload'
 
 function getFilledMaterialsCount(project) {
   const materialKeys = ['countertop', 'topKitchen', 'bottomKitchen', 'socle']
@@ -61,9 +62,14 @@ function MoodboardPage({ project, onBack, onSaveGeneratedMoodboard }) {
       setGenerationError('')
 
       const result = await generateMoodboardImage(project)
+      const uploadedImage = await uploadImageSourceToSupabase(
+        result.imageUrl,
+        'generated/moodboard',
+        `moodboard-${project.id}`,
+      )
 
       onSaveGeneratedMoodboard({
-        imageUrl: result.imageUrl,
+        imageUrl: uploadedImage.imageUrl,
         prompt: result.prompt,
         referencesCount: result.referencesCount,
         createdAt: new Date().toISOString(),
