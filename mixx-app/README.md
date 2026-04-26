@@ -34,7 +34,7 @@ VITE_MOODBOARD_API_URL=http://localhost:3001/api/moodboard/generate
 VITE_MOODBOARD_API_KEY=put_same_value_as_MOODBOARD_FRONTEND_TOKEN
 VITE_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
 VITE_SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
-VITE_SUPABASE_BUCKET=kitchen-assets
+VITE_SUPABASE_BUCKET=project-images
 ```
 
 Важно:
@@ -43,9 +43,15 @@ VITE_SUPABASE_BUCKET=kitchen-assets
 
 ## Настройка Supabase Storage
 
-1. Создайте bucket `kitchen-assets` (или задайте другое имя в `VITE_SUPABASE_BUCKET`).
+1. Создайте bucket `project-images` (или задайте другое имя в `VITE_SUPABASE_BUCKET`).
 2. Для быстрого старта сделайте bucket публичным (Public).
 3. В приложении изображения будут храниться в Supabase, а в `localStorage` будет сохраняться только URL.
+
+### Миграция для полной синхронизации проектов
+
+Перед запуском cloud-sync выполните SQL из файла:
+
+`supabase/migrations/20260426_add_full_sync_columns.sql`
 
 ## Запуск в разработке
 

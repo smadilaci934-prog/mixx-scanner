@@ -6,6 +6,7 @@ import KitchenPhotoPage from './pages/KitchenPhotoPage'
 import MoodboardPage from './pages/MoodboardPage'
 import PlanGenerationPage from './pages/PlanGenerationPage'
 import { createProject, getProjects, saveProjects } from './lib/projectStorage'
+import { fetchProjectsFromSupabase, syncProjectsToSupabase } from './lib/supabaseProjects'
 
 const THEME_KEY = 'kitchen-theme'
 const THEME_LABEL_EVENING = '\u0412\u0435\u0447\u0435\u0440\u043D\u044F\u044F \u0442\u0435\u043C\u0430'
@@ -33,6 +34,74 @@ function App() {
     localStorage.setItem(THEME_KEY, themeName)
   }, [themeName])
 
+  useEffect(() => {
+    let isCancelled = false
+
+    async function loadProjectsFromSupabase() {
+      try {
+        const cloudProjects = await fetchProjectsFromSupabase()
+        if (isCancelled) {
+          return
+        }
+
+        if (cloudProjects.length === 0) {
+          if (projects.length > 0) {
+            await syncProjectsToSupabase(projects)
+          }
+          return
+        }
+
+        const localProjectsById = new Map(projects.map((project) => [project.id, project]))
+        const cloudProjectsWithLocalState = cloudProjects.map((cloudProject) => {
+          const localProject = localProjectsById.get(cloudProject.id)
+          if (!localProject) {
+            return cloudProject
+          }
+
+          return {
+            ...cloudProject,
+            kitchenDesignStyle: localProject.kitchenDesignStyle || cloudProject.kitchenDesignStyle,
+            equipmentItems: localProject.equipmentItems || cloudProject.equipmentItems,
+            fittingsItems: localProject.fittingsItems || cloudProject.fittingsItems,
+            generatedMoodboard: cloudProject.generatedMoodboard
+              ? { ...(localProject.generatedMoodboard || {}), ...cloudProject.generatedMoodboard }
+              : (localProject.generatedMoodboard || null),
+            generatedPlanPack: cloudProject.generatedPlanPack
+              ? { ...(localProject.generatedPlanPack || {}), ...cloudProject.generatedPlanPack }
+              : (localProject.generatedPlanPack || null),
+          }
+        })
+
+        const cloudProjectIds = new Set(cloudProjectsWithLocalState.map((project) => project.id))
+        const localOnlyProjects = projects.filter((project) => !cloudProjectIds.has(project.id))
+        const mergedProjects = [...cloudProjectsWithLocalState, ...localOnlyProjects]
+
+        setProjects(mergedProjects)
+        saveProjects(mergedProjects)
+
+        if (localOnlyProjects.length > 0) {
+          await syncProjectsToSupabase(localOnlyProjects)
+        }
+      } catch (error) {
+        console.error('Supabase sync init failed:', error)
+      }
+    }
+
+    loadProjectsFromSupabase()
+
+    return () => {
+      isCancelled = true
+    }
+  }, [])
+
+  function persistProjects(nextProjects) {
+    setProjects(nextProjects)
+    saveProjects(nextProjects)
+    syncProjectsToSupabase(nextProjects).catch((error) => {
+      console.error('Supabase sync failed:', error)
+    })
+  }
+
   function handleToggleTheme() {
     setThemeName((previousThemeName) => (
       previousThemeName === 'evening' ? 'light' : 'evening'
@@ -51,8 +120,7 @@ function App() {
     const newProject = createProject(projectFormValues)
     const updatedProjects = [newProject, ...projects]
 
-    setProjects(updatedProjects)
-    saveProjects(updatedProjects)
+    persistProjects(updatedProjects)
     setScreenName('dashboard')
   }
 
@@ -68,8 +136,7 @@ function App() {
       }
     })
 
-    setProjects(updatedProjects)
-    saveProjects(updatedProjects)
+    persistProjects(updatedProjects)
   }
 
   function handleOpenMaterials(projectId, entrySection = 'materials') {
@@ -112,8 +179,7 @@ function App() {
       }
     })
 
-    setProjects(updatedProjects)
-    saveProjects(updatedProjects)
+    persistProjects(updatedProjects)
   }
 
   function handleToggleChecklistItem(sectionKey, itemName) {
@@ -134,8 +200,7 @@ function App() {
       }
     })
 
-    setProjects(updatedProjects)
-    saveProjects(updatedProjects)
+    persistProjects(updatedProjects)
   }
 
   function handleSaveKitchenPhoto(kitchenPhotoData) {
@@ -150,8 +215,7 @@ function App() {
       }
     })
 
-    setProjects(updatedProjects)
-    saveProjects(updatedProjects)
+    persistProjects(updatedProjects)
   }
 
   function handleSaveGeneratedMoodboard(generatedMoodboardData) {
@@ -166,8 +230,7 @@ function App() {
       }
     })
 
-    setProjects(updatedProjects)
-    saveProjects(updatedProjects)
+    persistProjects(updatedProjects)
   }
 
   function handleSavePlanSourceImage(planSourceImageData) {
@@ -191,8 +254,7 @@ function App() {
       }
     })
 
-    setProjects(updatedProjects)
-    saveProjects(updatedProjects)
+    persistProjects(updatedProjects)
   }
 
   function handleSetPlanSourceImages(planSourceImages) {
@@ -211,8 +273,7 @@ function App() {
       }
     })
 
-    setProjects(updatedProjects)
-    saveProjects(updatedProjects)
+    persistProjects(updatedProjects)
   }
 
   function handleSaveGeneratedPlanPack(generatedPlanPackData) {
@@ -227,8 +288,7 @@ function App() {
       }
     })
 
-    setProjects(updatedProjects)
-    saveProjects(updatedProjects)
+    persistProjects(updatedProjects)
   }
 
   function renderDashboard() {

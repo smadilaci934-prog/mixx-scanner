@@ -28,16 +28,19 @@ describe('projectStorage', () => {
     expect(project.fittingsItems).toEqual({})
     expect(project.kitchenPhoto).toBeNull()
     expect(project.generatedMoodboard).toBeNull()
-    expect(typeof project.id).toBe('number')
+    expect(typeof project.id).toBe('string')
+    expect(project.id).toMatch(/[0-9a-f-]{36}/i)
     expect(typeof project.createdAt).toBe('string')
   })
 
   it('saves and reads projects from localStorage', () => {
-    const projects = [{ id: 1, clientName: 'A' }]
+    const projects = [{ id: '8a2ef3f9-df14-4a37-b63e-a31f2f3ad529', clientName: 'A' }]
 
     saveProjects(projects)
 
-    expect(getProjects()).toEqual(projects)
+    expect(getProjects()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: projects[0].id, clientName: 'A' }),
+    ]))
   })
 
   it('returns empty array when localStorage has invalid JSON', () => {
